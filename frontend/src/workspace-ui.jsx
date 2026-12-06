@@ -36,6 +36,10 @@ export const jobStates = {queued: '排队中', running: '分析中', succeeded: 
 export const stamp = seconds => Number(seconds).toFixed(2) + ' 秒';
 export const videoUrl = job => '/api/assets/' + job.video_id + '/video';
 
+export function FrameCorners() {
+  return <span className="salon-corners" aria-hidden="true"><i/><i/><i/><i/></span>;
+}
+
 export function Panel({title, action, children, className = ''}) {
   return <section className={'panel workflow-panel ' + className}>
     <div className="panel-heading"><h3>{title}</h3>{action}</div>

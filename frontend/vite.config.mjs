@@ -15,7 +15,10 @@ export default defineConfig({
   }},
   worker: {format: "es"},
   server: {
-    proxy: { '/api': 'http://127.0.0.1:8000' },
+    proxy: {
+      // The backend checks the browser's Origin against the original Host.
+      '/api': { target: 'http://127.0.0.1:8000', changeOrigin: false },
+    },
     host: "0.0.0.0",
     allowedHosts: ["terminal.local"],
     warmup: {

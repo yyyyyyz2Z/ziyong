@@ -1,7 +1,7 @@
 import React, {useEffect, useRef, useState} from 'react';
-import {ArrowRight, Books, CalendarDots, CheckCircle, Clock, DownloadSimple, Eye, EyeSlash, LockKey,
-  MagnifyingGlass, MusicNotes, Plus, ShieldCheck, SignIn, SignOut, UploadSimple, UserCircle, X} from '@phosphor-icons/react';
-import {api, post, uploadAsset, Panel, Stats, stamp, ErrorText} from './workspace-ui';
+import {ArrowRight, Books, CalendarDots, Clock, DownloadSimple, Eye, EyeSlash, LockKey,
+  MagnifyingGlass, MusicNotes, ShieldCheck, SignIn, SignOut, UploadSimple, UserCircle, X} from '@phosphor-icons/react';
+import {api, post, uploadAsset, Panel, stamp, ErrorText, FrameCorners} from './workspace-ui';
 
 export {PracticePage} from './PracticeCalendar';
 
@@ -19,7 +19,8 @@ export function LibraryPage({onReference}) {
       .finally(() => {if (live) setLoading(false);});
     return () => {live = false;};
   }, []);
-  const visible = assets.filter(asset => asset.name.toLowerCase().includes(query.trim().toLowerCase()));
+  const searchTerm = query.trim().toLowerCase();
+  const visible = assets.filter(asset => asset.name.toLowerCase().includes(searchTerm));
 
   async function upload(event) {
     const file = event.target.files[0];
@@ -33,38 +34,60 @@ export function LibraryPage({onReference}) {
     finally {setBusy(false);}
   }
 
-  return <Panel title={<span className="library-heading"><Books size={23} weight="duotone"/>参考 MIDI</span>} className="library-panel"
-    action={<label className="primary workflow-file-button library-import"><UploadSimple/>{busy ? '正在导入…' : '导入 MIDI'}
-      <input aria-label="导入 MIDI" type="file" accept=".mid,.midi" disabled={loading || busy} onChange={upload}/>
-    </label>}>
-      <div className="library-search">
-        <label className="search"><MagnifyingGlass size={19}/><input type="search" aria-label="搜索曲库" value={query} onChange={e => setQuery(e.target.value)} placeholder="按文件名搜索"/></label>
-        {!loading && !loadError && <span className="library-count" role="status">{query.trim() ? `${visible.length} / ${assets.length} 首曲目` : `${assets.length} 首曲目`}</span>}
+  return <section className="library-catalog" aria-labelledby="catalog-title">
+    <header className="catalog-intake salon-frame">
+      <FrameCorners/>
+      <div className="catalog-intake-copy">
+        <span className="catalog-intake-emblem" aria-hidden="true"><Books size={35} weight="light"/></span>
+        <h2 id="catalog-title">参考 MIDI</h2>
+        <p>收藏常用曲目，演奏分析时直接引用。</p>
+      </div>
+      <div className="catalog-intake-actions">
+        <label className="primary workflow-file-button catalog-import"><UploadSimple size={18} aria-hidden="true"/>{busy ? '正在导入…' : '导入 MIDI'}
+          <input aria-label="导入 MIDI" type="file" accept=".mid,.midi" disabled={loading || busy} onChange={upload}/>
+        </label>
+        <ErrorText error={error}/>
+      </div>
+    </header>
+    <div className="catalog-results" aria-busy={loading}>
+      <div className="catalog-toolbar">
+        <label className="catalog-filter">
+          <MagnifyingGlass size={20} aria-hidden="true"/>
+          <input type="search" aria-label="搜索曲库" value={query} onChange={e => setQuery(e.target.value)} placeholder="按文件名搜索"/>
+        </label>
+        {!loading && !loadError && <span className="catalog-count" role="status">{searchTerm ? `${visible.length} / ${assets.length} 首曲目` : `${assets.length} 首曲目`}</span>}
       </div>
       <ErrorText error={loadError}/>
-      <ErrorText error={error}/>
-      {visible.length > 0 && <div className="library-grid">
-        {visible.map(asset => <article className="library-card" key={asset.id}>
-          <div className="library-card-heading"><span className="library-icon"><MusicNotes size={24} weight="duotone"/></span><h4>{asset.name}</h4></div>
-          <dl className="library-meta">
+      {loading && <p className="catalog-reading" role="status">正在读取曲库…</p>}
+      {visible.length > 0 && <ul className="catalog-folios" aria-label="参考曲目">
+        {visible.map(asset => <li className="catalog-folio" key={asset.id}>
+          <div className="catalog-folio-cover salon-frame">
+            <FrameCorners/>
+            <span className="catalog-folio-emblem" aria-hidden="true"><MusicNotes size={23} weight="light"/></span>
+            <h3>{asset.name}</h3>
+          </div>
+          <dl className="catalog-folio-meta">
             <div><dt>时长</dt><dd>{stamp(asset.duration)}</dd></div>
             <div><dt>音符数</dt><dd>{asset.notes}</dd></div>
             <div><dt>音域</dt><dd>{asset.minimum}–{asset.maximum}</dd></div>
           </dl>
-          <div className="library-card-actions">
-            <button className="text-button" onClick={() => onReference(asset)}>用作对照 <ArrowRight size={15}/></button>
-            <a className="text-button" href={'/api/assets/' + asset.id + '/midi'} download={asset.name} aria-label={'下载 ' + asset.name}><DownloadSimple size={17}/>下载</a>
+          <div className="catalog-folio-actions">
+            <button onClick={() => onReference(asset)}>用作对照 <ArrowRight size={15} aria-hidden="true"/></button>
+            <a href={'/api/assets/' + asset.id + '/midi'} download={asset.name} aria-label={'下载 ' + asset.name}><DownloadSimple size={17} aria-hidden="true"/>下载</a>
           </div>
-        </article>)}
+        </li>)}
+      </ul>}
+      {!loading && !loadError && !visible.length && <div className="catalog-empty">
+        <div className="catalog-empty-mark salon-frame" aria-hidden="true">
+          <FrameCorners/>
+          {searchTerm ? <MagnifyingGlass size={35} weight="light"/> : <MusicNotes size={40} weight="light"/>}
+        </div>
+        <h3>{searchTerm ? '没有匹配的曲目' : '曲库还没有曲目'}</h3>
+        <p>{searchTerm ? '试试更短的文件名关键词。' : '导入 .mid 或 .midi 文件，即可在音频转录中用作参考乐谱。'}</p>
+        {searchTerm && <button className="catalog-clear" onClick={() => setQuery('')}>清除搜索</button>}
       </div>}
-      {loading && <div className="workflow-empty library-empty" role="status">正在读取曲库…</div>}
-      {!loading && !loadError && !visible.length && <div className="workflow-empty library-empty">
-        {query.trim() ? <MagnifyingGlass size={34}/> : <MusicNotes size={34} weight="duotone"/>}
-        <strong>{query.trim() ? '没有匹配的曲目' : '曲库还没有曲目'}</strong>
-        <p>{query.trim() ? '试试更短的文件名关键词。' : '导入 .mid 或 .midi 文件，即可在音频转录中用作参考乐谱。'}</p>
-        {query.trim() && <button className="text-button" onClick={() => setQuery('')}>清除搜索</button>}
-      </div>}
-    </Panel>;
+    </div>
+  </section>;
 }
 
 function AdminSettings() {
@@ -90,7 +113,7 @@ function AdminSettings() {
     finally {setBusy(false);}
   }
 
-  return <Panel title="全站 AI 设置" action={<ShieldCheck size={25}/>}>
+  return <Panel title="全站 AI 设置" className="account-settings" action={<ShieldCheck size={25}/>}>
       <p className="subtle account-note">所有账号的教练共用该模型服务。地址使用兼容 Chat Completions 的完整接口。</p>
       {form && <form onSubmit={saveConfig}>
         <label>完整接口地址<input value={form.endpoint} maxLength={2000} onChange={e => setForm({...form,endpoint: e.target.value})} placeholder="https://服务地址/v1/chat/completions" required/></label>
@@ -127,7 +150,8 @@ export function AccountDrawer({account,logout,onClose,onNavigate,onHistory}) {
     onCancel={event => {event.preventDefault(); onClose();}}
     onClick={event => {if (event.target === event.currentTarget) onClose();}}>
     <div className="drawer-shell">
-      <div className="drawer-heading">
+      <div className="drawer-heading salon-frame">
+        <FrameCorners/>
         <h2 id="account-drawer-title">个人中心</h2>
         <button ref={closeButton} className="drawer-close" aria-label="关闭个人中心" onClick={onClose}><X size={20}/></button>
       </div>
@@ -220,17 +244,17 @@ export function AuthPage({onAccount}) {
     finally {setBusy(false);}
   }
 
-  return <div className="auth-layout">
-    <div className="auth-image" aria-hidden="true">
-      <div><MusicNotes size={31} weight="duotone"/><strong>钢琴 AI 教练</strong></div>
-      <p>保存演奏记录，接着上一次练习。</p>
-    </div>
-    <section className="panel workflow-panel auth-panel">
+  return <div className="auth-layout salon-frame">
+    <FrameCorners/>
+    <div className="auth-image" aria-hidden="true"/>
+    <section aria-labelledby="auth-title" className="auth-panel">
+      <h1 id="auth-title">{registering ? '创建账号' : '登录账号'}</h1>
+      <div className="engraved-rule baroque-rule" aria-hidden="true"><span/></div>
+      <p className="auth-intro">保存演奏记录，接着上一次练习。</p>
       <div className="auth-switch" role="group" aria-label="账号操作">
         <button aria-pressed={!registering} disabled={busy} onClick={() => switchType('login')}>登录</button>
         <button aria-pressed={registering} disabled={busy} onClick={() => switchType('register')}>注册</button>
       </div>
-      <h1>{registering ? '创建账号' : '登录账号'}</h1>
       <form noValidate onSubmit={submit}>
         <AuthField {...field('username',username,setUsername)} label="用户名" icon={UserCircle} autoComplete="username" hint={usernameRule}/>
         <AuthField key={type} {...field('password',password,setPassword)} label="密码" icon={LockKey}

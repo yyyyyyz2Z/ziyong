@@ -23,7 +23,7 @@ AI 教练页统一使用片段分析，支持按时间或音符追问。通过�
 
 ### 五线谱识别依赖
 
-在运行 Python 后端的机器上安装 [Audiveris](https://github.com/Audiveris/audiveris/releases/tag/5.11.0)。后端会检查 PATH 和常见 Windows 安装位置，自定义位置可用 `PIANO_AUDIVERIS` 指定。PDF 识别在本机执行，单次最多 10 MB，支持一份单乐章印刷谱。容器运行时也需在镜像内提供 Audiveris 可执行文件。MusicXML 与 MIDI 可直接解析。
+Linux x86_64 的 Docker 镜像内置 [Audiveris 5.11.0](https://github.com/Audiveris/audiveris/releases/tag/5.11.0)。裸机运行 Python 后端时需单独安装 Audiveris。后端会检查 PATH 和常见 Windows 安装位置，自定义位置可用 `PIANO_AUDIVERIS` 指定。PDF 识别在后端执行，单次最多 10 MB，支持一份单乐章印刷谱。MusicXML 与 MIDI 可直接解析。
 
 每个新任务保存 `reference_passage.json`、`aligned_reference.mid`、`fingering_predictions.csv`、`performance_graph.json`、`score_alignment.json` 和 `overview.json`。原有算法命令与历史任务继续兼容。
 

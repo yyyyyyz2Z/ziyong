@@ -1,6 +1,6 @@
 import React, {useEffect, useRef, useState} from 'react';
 import {CalendarDots, CaretLeft, CaretRight, CheckCircle, DownloadSimple, Plus, Play} from '@phosphor-icons/react';
-import {api, post, Panel, stamp, ErrorText} from './workspace-ui';
+import {api, post, Panel, FrameCorners, stamp, ErrorText} from './workspace-ui';
 
 const weekdays = ['一','二','三','四','五','六','日'];
 const frequencies = [[0], [1,4], [0,2,4], [0,2,4,6], [0,1,2,3,4], [0,1,2,3,4,5], [0,1,2,3,4,5,6]];
@@ -24,7 +24,8 @@ function PracticeSuggestions({draft, busy, onConfirm}) {
   const [items,setItems] = useState(() => draft.items.map(item => ({...item, weekdays:[], selected:true, editing:false})));
   const update = (index, changes) => setItems(values => values.map((item,position) => position === index ? {...item,...changes} : item));
   const selected = items.filter(item => item.selected);
-  return <Panel title="AI 建议 · 待你确认" className="practice-suggestions-panel">
+  return <Panel title="AI 建议 · 待你确认" className="practice-suggestions-panel practice-paper practice-frame salon-frame">
+    <FrameCorners/>
     <p className="subtle">根据全曲评价生成。勾选要采用的项目，可以编辑目标和练习星期，确认后会显示在日历。</p>
     <div className="practice-suggestion-list">{items.map((item,index) => <article className="practice-suggestion-item" key={index}>
       <label className="practice-task-check"><input type="checkbox" checked={item.selected} disabled={busy}
@@ -34,7 +35,7 @@ function PracticeSuggestions({draft, busy, onConfirm}) {
         <label>练习目标<textarea maxLength={1200} value={item.detail} disabled={busy} onChange={event => update(index,{detail:event.target.value})}/></label>
         <DayChoices value={item.weekdays} disabled={busy} onChange={days => update(index,{weekdays:days})}/>
       </div> : <><p>{item.detail}</p><small>{describeDays(item.weekdays)}</small></>}
-      <button className="text-button" disabled={busy} onClick={() => update(index,{editing:!item.editing})}>{item.editing ? '完成编辑' : '编辑建议'}</button>
+      <button className="text-button practice-mini-action" disabled={busy} onClick={() => update(index,{editing:!item.editing})}>{item.editing ? '完成编辑' : '编辑建议'}</button>
     </article>)}</div>
     <button className="primary" disabled={busy || !selected.length || selected.some(item => !item.title.trim())}
       onClick={() => onConfirm(draft.id, selected.map(({title,detail,weekdays}) => ({title,detail,weekdays})))}>
@@ -94,6 +95,7 @@ export function PracticePage({onOpenClip, notice, onDismissNotice}) {
   const selectedDone = doneOn(selected);
   const selectedTasks = tasksOn(selected);
   const selectedIsPractice = isPracticeDay(selected);
+  const selectedDate = parseDate(selected);
   const dirty = !hasSchedule || startDate !== schedule.start_date || endDate !== (schedule.end_date || '')
     || draftDays.join(',') !== schedule.weekdays.join(',');
 
@@ -157,16 +159,77 @@ export function PracticePage({onOpenClip, notice, onDismissNotice}) {
   }
   function editTask(task) {
     setEditing(task.id); setTitle(task.title); setDetail(task.detail); setTaskDays(task.weekdays || []);
-    taskForm.current?.scrollIntoView({behavior:'smooth', block:'center'});
+    const behavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+    taskForm.current?.scrollIntoView({behavior, block:'center'});
   }
-  return <div className="workflow-stack practice-workspace">
+  return <div className="workflow-stack practice-workspace practice-folio">
     {notice && <div className="practice-notice" role="status"><CheckCircle size={22}/>
       <span>{notice.confirmed ? '本次演奏的练习建议已确认，可在日历中查看。' : `AI 已准备 ${notice.generatedCount} 项建议。可先编辑，再确认加入计划。`}</span>
-      <button className="text-button" onClick={onDismissNotice}>关闭</button></div>}
+      <button className="text-button practice-mini-action" onClick={onDismissNotice}>关闭</button></div>}
     <ErrorText error={error}/>
     {drafts.map(draft => <PracticeSuggestions key={draft.id} draft={draft} busy={busy} onConfirm={confirmSuggestions}/>)}
-    <Panel title="每周练习安排" className="practice-schedule-panel" action={hasSchedule && !dirty &&
-      <a className="text-button" href="/api/practice/calendar.ics" download="钢琴练习计划.ics"><DownloadSimple/>导出到个人日历</a>}>
+    <div className="practice-calendar-layout">
+      <Panel title={<span className="practice-calendar-title">
+        <CalendarDots size={24} aria-hidden="true"/>
+        <span className="practice-month-caption"><small>{month.getFullYear()} 年</small><strong>{month.getMonth() + 1} 月</strong></span>
+      </span>}
+        className="practice-calendar-panel practice-paper practice-frame salon-frame" action={<div className="practice-month-controls">
+          <button className="calendar-icon-button" aria-label="上个月" onClick={() => moveMonth(-1)}><CaretLeft size={15} weight="bold" aria-hidden="true"/></button>
+          <button className="text-button" onClick={() => selectDay(parseDate(today))}>今天</button>
+          <button className="calendar-icon-button" aria-label="下个月" onClick={() => moveMonth(1)}><CaretRight size={15} weight="bold" aria-hidden="true"/></button>
+        </div>}>
+        <FrameCorners/>
+        <div className="practice-calendar-week" aria-hidden="true">{weekdays.map(day => <span key={day}>{day}</span>)}</div>
+        <div className="practice-calendar-grid" aria-label="练习日历">
+          {days.map(date => {
+            const key = dateKey(date);
+            const training = isPracticeDay(key);
+            const daily = tasksOn(key);
+            const count = doneOn(key);
+            const allDone = daily.length > 0 && count === daily.length;
+            return <button key={key} type="button" aria-label={`${key}${training ? ' 练习日' : ''}${count ? ` 已完成 ${count} 项` : ''}`}
+              aria-pressed={selected === key} aria-current={key === today ? 'date' : undefined}
+              className={['practice-calendar-day', date.getMonth() !== month.getMonth() ? 'outside' : '', training ? 'training' : '',
+                allDone ? 'done' : '', key === selected ? 'selected' : '', key === today ? 'today' : ''].join(' ')}
+              onClick={() => selectDay(date)}>
+              <span className="calendar-day-number">{date.getDate()}</span>
+              {training && <span className="calendar-day-label">
+                {allDone ? '已完成' : daily.length ? <>{daily.length} 项<span className="calendar-day-label-detail">练习</span></> : '练习日'}
+              </span>}
+              {count > 0 && <span className="calendar-day-progress">{count}/{daily.length}</span>}
+            </button>;
+          })}
+        </div>
+        <div className="practice-calendar-legend"><span><i/>练习日</span><span><i className="done"/>已完成</span></div>
+      </Panel>
+      <Panel title={<span className="practice-date-caption">
+        <small>{selectedDate.toLocaleDateString('zh-CN', {weekday:'long'})}</small>
+        <strong>{selectedDate.toLocaleDateString('zh-CN', {month:'long', day:'numeric'})}</strong>
+      </span>}
+        action={<span className="status-pill" aria-live="polite">{selectedIsPractice || selectedTasks.length ? `${selectedDone}/${selectedTasks.length} 项完成` : '休息日'}</span>}
+        className="practice-day-panel practice-frame salon-frame">
+        <FrameCorners/>
+        {selectedTasks.length > 0 && <progress className="practice-day-progress" aria-hidden="true" value={selectedDone} max={selectedTasks.length}/>}
+        <p className="subtle">{selectedIsPractice ? '每次练习按以下项目进行，完成后逐项勾选。' : '可以回看练习项目，或调整每周练习安排，将这一天设为练习日。'}</p>
+        {loading ? <p role="status">正在读取练习安排…</p> : selectedTasks.length ? <div className="practice-day-tasks">
+          {selectedTasks.map(task => <article key={task.id} className={'practice-day-task' + (completed.has(`${selected}:${task.id}`) ? ' completed' : '')}>
+            <label className="practice-task-check"><input type="checkbox" checked={completed.has(`${selected}:${task.id}`)}
+              disabled={busy || (!selectedIsPractice && !completed.has(`${selected}:${task.id}`))}
+              aria-label={`${selected} 完成 ${task.title}`} onChange={() => toggle(task)}/><strong>{task.title}</strong></label>
+            <p>{task.detail}</p>
+            <div className="workflow-actions">
+              {task.job_id && <button className="text-button practice-mini-action" disabled={busy} onClick={async () => {
+                setBusy(true); setError('');
+                try {await onOpenClip(task);} catch (failure) {setError(failure.message);} finally {setBusy(false);}
+              }}><Play/>回看演奏 {stamp(task.start_seconds)}</button>}
+            </div>
+          </article>)}
+        </div> : <div className="workflow-empty"><CalendarDots size={32}/><p>{tasks.length ? '这一天暂未安排练习项目，可在下方调整项目的练习星期。' : '可以手动添加每周练习，也可以确认采用 AI 建议。'}</p></div>}
+      </Panel>
+    </div>
+    <Panel title="每周练习安排" className="practice-schedule-panel practice-paper practice-frame salon-frame" action={hasSchedule && !dirty &&
+      <a className="text-button practice-mini-action" href="/api/practice/calendar.ics" download="钢琴练习计划.ics"><DownloadSimple/>导出到个人日历</a>}>
+      <FrameCorners/>
       <form onSubmit={saveSchedule} className="practice-schedule-form">
         <label>每周练几次<select value={draftDays.length || ''} disabled={loading || busy} onChange={event => {
           setDraftDays(frequencies[Number(event.target.value) - 1]); setMessage('');
@@ -182,69 +245,25 @@ export function PracticePage({onOpenClip, notice, onDismissNotice}) {
       <p className="subtle" role="status">{message || (dirty ? '选择次数和星期后保存，日历会按每周安排重复显示。' : `每周 ${schedule.weekdays.length} 次 · ${schedule.weekdays.map(day => '周' + weekdays[day]).join('、')}`)}</p>
       {hasSchedule && !dirty && <p className="subtle">可将 .ics 文件导入个人日历，按全天日程每周重复，包含当前练习内容。计划调整后可重新导出。</p>}
     </Panel>
-    <div className="practice-calendar-layout">
-      <Panel title={<span className="practice-calendar-title"><CalendarDots size={23}/>{month.getFullYear()} 年 {month.getMonth() + 1} 月</span>}
-        className="practice-calendar-panel" action={<div className="practice-month-controls">
-          <button className="calendar-icon-button" aria-label="上个月" onClick={() => moveMonth(-1)}><CaretLeft/></button>
-          <button className="text-button" onClick={() => selectDay(parseDate(today))}>今天</button>
-          <button className="calendar-icon-button" aria-label="下个月" onClick={() => moveMonth(1)}><CaretRight/></button>
-        </div>}>
-        <div className="practice-calendar-week" aria-hidden="true">{weekdays.map(day => <span key={day}>{day}</span>)}</div>
-        <div className="practice-calendar-grid" aria-label="练习日历">
-          {days.map(date => {
-            const key = dateKey(date);
-            const training = isPracticeDay(key);
-            const daily = tasksOn(key);
-            const count = doneOn(key);
-            const allDone = daily.length > 0 && count === daily.length;
-            return <button key={key} type="button" aria-label={`${key}${training ? ' 练习日' : ''}${count ? ` 已完成 ${count} 项` : ''}`}
-              aria-pressed={selected === key} aria-current={key === today ? 'date' : undefined}
-              className={['practice-calendar-day', date.getMonth() !== month.getMonth() ? 'outside' : '', training ? 'training' : '',
-                allDone ? 'done' : '', key === selected ? 'selected' : '', key === today ? 'today' : ''].join(' ')}
-              onClick={() => selectDay(date)}>
-              <span className="calendar-day-number">{date.getDate()}</span>
-              {training && <span className="calendar-day-label">{allDone ? '已完成' : daily.length ? `${daily.length} 项练习` : '练习日'}</span>}
-              {count > 0 && <span className="calendar-day-progress">{count}/{daily.length}</span>}
-            </button>;
-          })}
-        </div>
-        <div className="practice-calendar-legend"><span><i/>练习日</span><span><i className="done"/>已完成</span></div>
-      </Panel>
-      <Panel title={parseDate(selected).toLocaleDateString('zh-CN', {month:'long', day:'numeric', weekday:'long'})}
-        action={<span className="status-pill">{selectedIsPractice || selectedTasks.length ? `${selectedDone}/${selectedTasks.length} 项完成` : '休息日'}</span>} className="practice-day-panel">
-        <p className="subtle">{selectedIsPractice ? '每次练习按以下项目进行，完成后逐项勾选。' : '可以回看练习项目，或调整上方安排，将这一天设为练习日。'}</p>
-        {loading ? <p role="status">正在读取练习安排…</p> : selectedTasks.length ? <div className="practice-day-tasks">
-          {selectedTasks.map(task => <article key={task.id} className={'practice-day-task' + (completed.has(`${selected}:${task.id}`) ? ' completed' : '')}>
-            <label className="practice-task-check"><input type="checkbox" checked={completed.has(`${selected}:${task.id}`)}
-              disabled={busy || (!selectedIsPractice && !completed.has(`${selected}:${task.id}`))}
-              aria-label={`${selected} 完成 ${task.title}`} onChange={() => toggle(task)}/><strong>{task.title}</strong></label>
-            <p>{task.detail}</p>
-            <div className="workflow-actions">
-              {task.job_id && <button className="text-button" disabled={busy} onClick={async () => {
-                setBusy(true); setError('');
-                try {await onOpenClip(task);} catch (failure) {setError(failure.message);} finally {setBusy(false);}
-              }}><Play/>回看演奏 {stamp(task.start_seconds)}</button>}
-            </div>
-          </article>)}
-        </div> : <div className="workflow-empty"><CalendarDots size={32}/><p>{tasks.length ? '这一天暂未安排练习项目，可在下方调整项目的练习星期。' : '可以手动添加每周练习，也可以确认采用 AI 建议。'}</p></div>}
-      </Panel>
-    </div>
-    <Panel title="每周练习项目">
+    <Panel title="每周练习项目" className="practice-project-panel practice-paper practice-frame salon-frame">
+      <FrameCorners/>
       <div className="practice-project-list">{tasks.map(task => <article className="practice-project-row" key={task.id}>
         <div><strong>{task.title}</strong><p>{describeDays(task.weekdays)}</p></div><div className="workflow-actions">
-          <button className="text-button" disabled={busy} onClick={() => editTask(task)}>编辑</button>
-          {removing === task.id ? <><button className="text-button danger" disabled={busy} onClick={() => remove(task)}>确认删除</button>
-            <button className="text-button" onClick={() => setRemoving(null)}>取消</button></>
-            : <button className="text-button danger" disabled={busy} onClick={() => setRemoving(task.id)}>删除</button>}
+          <button className="text-button practice-mini-action" disabled={busy} onClick={() => editTask(task)}>编辑</button>
+          {removing === task.id ? <><button className="text-button practice-mini-action danger" disabled={busy} onClick={() => remove(task)}>确认删除</button>
+            <button className="text-button practice-mini-action" onClick={() => setRemoving(null)}>取消</button></>
+            : <button className="text-button practice-mini-action danger" disabled={busy} onClick={() => setRemoving(task.id)}>删除</button>}
         </div></article>)}</div>
-      <div ref={taskForm}><h4>{editing ? '编辑练习项目' : '添加自己的练习'}</h4></div>
-      <form className="practice-task-form" onSubmit={saveTask}>
-        <label>练习名称<input maxLength={120} value={title} onChange={event => setTitle(event.target.value)} placeholder="例如，右手换指慢练"/></label>
-        <label>练习目标<textarea maxLength={1200} value={detail} onChange={event => setDetail(event.target.value)} placeholder="记录每次练习的方法和完成目标"/></label>
-        <DayChoices value={taskDays} disabled={busy} onChange={setTaskDays}/>
-        <div className="workflow-actions"><button className="primary" disabled={loading || busy || !title.trim()}><Plus/>{editing ? '确认修改' : '确认添加'}</button>
-          {editing && <button className="text-button" type="button" onClick={() => {setEditing(null); setTitle(''); setDetail(''); setTaskDays([]);}}>取消编辑</button>}</div>
-      </form>
+      <div className="practice-task-editor" ref={taskForm}>
+        <h4>{editing ? '编辑练习项目' : '添加自己的练习'}</h4>
+        <form className="practice-task-form" onSubmit={saveTask}>
+          <label>练习名称<input maxLength={120} value={title} onChange={event => setTitle(event.target.value)} placeholder="例如，右手换指慢练"/></label>
+          <label>练习目标<textarea maxLength={1200} value={detail} onChange={event => setDetail(event.target.value)} placeholder="记录每次练习的方法和完成目标"/></label>
+          <DayChoices value={taskDays} disabled={busy} onChange={setTaskDays}/>
+          <div className="workflow-actions"><button className="primary" disabled={loading || busy || !title.trim()}><Plus/>{editing ? '确认修改' : '确认添加'}</button>
+            {editing && <button className="text-button practice-mini-action" type="button" onClick={() => {setEditing(null); setTitle(''); setDetail(''); setTaskDays([]);}}>取消编辑</button>}</div>
+        </form>
+      </div>
     </Panel>
   </div>;
 }

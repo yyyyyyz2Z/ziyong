@@ -1,6 +1,6 @@
-import React, {useEffect, useRef, useState} from 'react';
-import {UploadSimple, MusicNotes, Play, ChatCircleText, DownloadSimple} from '@phosphor-icons/react';
-import {api, post, uploadAsset, modes, jobStates, stamp, videoUrl, Panel, Stats, ErrorText} from './workspace-ui';
+import React, {useEffect, useId, useRef, useState} from 'react';
+import {ArrowRight, CheckCircle, Circle, MusicNotes, Play, ChatCircleText, DownloadSimple, VideoCamera, Waveform} from '@phosphor-icons/react';
+import {api, post, uploadAsset, modes, jobStates, stamp, videoUrl, Panel, Stats, ErrorText, FrameCorners} from './workspace-ui';
 import {KeyboardCalibration} from './KeyboardCalibration';
 import {ScoreEvidence} from './ScoreEvidence';
 import {PerformanceOverview} from './PerformanceOverview';
@@ -24,16 +24,28 @@ function AnalysisResult({job, result, onCoach}) {
     player.current.currentTime = Math.max(0, time - .2);
     player.current.play().catch(() => {});
   }
-  return <div className="workflow-stack">
+  return <div className="workflow-stack analysis-results">
+    <Panel title="演奏回看与追问" className="analysis-stage salon-frame">
+      <FrameCorners/>
+      <div className="analysis-stage-content">
+        <div className="analysis-stage-screen salon-frame">
+          <FrameCorners/>
+          <video ref={player} className="workflow-video" controls preload="metadata" src={overlay ? result.replay : videoUrl(job)}
+            onLoadedMetadata={event => {
+              if (pendingSeek.current !== null) {event.currentTarget.currentTime = pendingSeek.current; pendingSeek.current = null;}
+            }}/>
+        </div>
+        <div className="analysis-stage-info">
+          <Stats items={[[ '分析音符',summary.notes || 0],['演奏时长',stamp(summary.video_duration_seconds)]]}/>
+          {job.mode !== 'audio' && <label className="workflow-check"><input type="checkbox" checked={overlay}
+            onChange={event => {pendingSeek.current = player.current?.currentTime; setOverlay(event.target.checked);}}/>显示手指与琴键标记</label>}
+          <button className="primary" onClick={() => ask(0, summary.video_duration_seconds)}><ChatCircleText size={18}/>选取片段向 AI 提问</button>
+        </div>
+      </div>
+    </Panel>
     <PerformanceOverview jobId={job.id} initial={result.overview}/>
-    <Panel title="演奏回看与追问" action={<button className="primary" onClick={() => ask(0, summary.video_duration_seconds)}>选取片段向 AI 提问</button>}>
-      <Stats items={[[ '分析音符',summary.notes || 0],['演奏时长',stamp(summary.video_duration_seconds)]]}/>
-      {job.mode !== 'audio' && <label className="workflow-check"><input type="checkbox" checked={overlay}
-        onChange={event => {pendingSeek.current = player.current?.currentTime; setOverlay(event.target.checked);}}/>显示手指与琴键标记</label>}
-      <video ref={player} className="workflow-video" controls preload="metadata" src={overlay ? result.replay : videoUrl(job)}
-        onLoadedMetadata={event => {
-          if (pendingSeek.current !== null) {event.currentTarget.currentTime = pendingSeek.current; pendingSeek.current = null;}
-        }}/>
+    <Panel title="谱面与分析资料" className="analysis-evidence salon-frame">
+      <FrameCorners/>
       {score && <ScoreEvidence report={score} duration={summary.video_duration_seconds} onPlay={play}
         onAsk={(time, id) => ask(time, undefined, id ? [id] : [])}/>}
       {notes.length > 0 && <details className="technique-evidence" open={!score}>
@@ -64,7 +76,6 @@ export function AnalysisWorkspace({initialVideo, onInitialUpload, initialReferen
   const [first, setFirst] = useState(1);
   const [last, setLast] = useState(1);
   const [keyboard, setKeyboard] = useState(null);
-  const [mirrored, setMirrored] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [job, setJob] = useState(null);
@@ -73,7 +84,23 @@ export function AnalysisWorkspace({initialVideo, onInitialUpload, initialReferen
   const initialUpload = useRef(null);
   const navigation = useRef(0);
   const historyPanel = useRef(null);
+  const preparationHintId = useId();
   const running = ['queued','running'].includes(job?.status);
+  const hasScore = Boolean(score || reference);
+  const validRange = !score || first <= last;
+  const canAnalyze = Boolean(video && hasScore && keyboard && validRange);
+  const preparation = [
+    {label: '演奏视频', ready: Boolean(video), state: video ? '已上传' : '待上传'},
+    {label: '乐谱 / MIDI', ready: hasScore && validRange, state: !hasScore ? '待上传' : validRange ? '已选用' : '待调整'},
+    {label: '琴键定位', ready: Boolean(keyboard), state: keyboard ? '已定位' : '待定位'},
+  ];
+  const preparationHint = busy ? '正在处理资料，稍等片刻。'
+    : running ? '分析完成后可在下方查看结果。'
+    : !video ? (hasScore ? '还需上传俯拍演奏视频。' : '先上传俯拍视频和对应曲目。')
+    : !hasScore ? '请选择对应的乐谱或 MIDI。'
+    : !validRange ? '请调整起止小节范围。'
+    : !keyboard ? '请先完成琴键定位。'
+    : '资料已齐，可以开始分析。';
   const refresh = () => api('/jobs').then(setHistory).catch(failure => setError(failure.message));
   useEffect(() => {refresh();}, []);
   useEffect(() => {
@@ -120,7 +147,7 @@ export function AnalysisWorkspace({initialVideo, onInitialUpload, initialReferen
     ++navigation.current;
     setBusy(true); setError(''); setResult(null);
     try {
-      setJob(await post('/jobs', {mode:'performance', video_id:video.id, keyboard, mirrored,
+      setJob(await post('/jobs', {mode:'performance', video_id:video.id, keyboard,
         score_id:score?.id, reference_id:reference?.id, measure_first:first, measure_last:last}));
       refresh();
     } catch (failure) {setError(failure.message);}
@@ -135,37 +162,74 @@ export function AnalysisWorkspace({initialVideo, onInitialUpload, initialReferen
       if (request === navigation.current) setResult(data);
     } catch (failure) {if (request === navigation.current) setError(failure.message);}
   }
-  return <div className="workflow-stack">
-    <div className="analysis-grid">
-      <Panel title="钢琴弹奏 AI 分析" action={<button className="text-button" onClick={() => historyPanel.current?.scrollIntoView({behavior:'smooth'})}>历史演奏</button>}>
-        <label className="upload-tile"><UploadSimple size={27}/><span><strong>{video?.name || '上传俯拍演奏视频'}</strong>
-          <small>{video ? stamp(video.duration) : '带琴声，固定机位，完整拍到键盘和双手'}</small></span>
-          <input type="file" aria-label="演奏视频" accept="video/*" disabled={busy || running} onChange={event => upload('video', event.target.files[0])}/></label>
-        <label className="upload-tile"><MusicNotes size={27}/><span><strong>{score?.name || reference?.name || '上传对应五线谱或 MIDI'}</strong>
-          <small>{score ? score.measures.length + ' 小节' : reference ? reference.notes + ' 个音符' : 'PDF、PNG、JPG、MusicXML、MID'}</small></span>
-          <input type="file" aria-label="曲目乐谱或 MIDI" accept=".pdf,.png,.jpg,.jpeg,.musicxml,.xml,.mxl,.mid,.midi" disabled={busy || running}
-            onChange={event => upload('reference', event.target.files[0])}/></label>
+  return <div className="workflow-stack analysis-workspace">
+    <div className={'analysis-grid' + (video ? ' calibrating' : '')}>
+      <Panel title="准备演奏资料" className="analysis-upload salon-frame" action={<button className="text-button" onClick={() => {
+        const behavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+        historyPanel.current?.scrollIntoView({behavior});
+      }}>历史演奏</button>}>
+        <FrameCorners/>
+        <p className="keyboard-instructions">视频与谱面请使用同一曲目和完整对应的演奏范围。</p>
+        <div className="analysis-uploads">
+          <label className="upload-tile analysis-video-file">
+            <VideoCamera className="analysis-file-icon" size={32} weight="light" aria-hidden="true"/>
+            <span><strong>{video?.name || '俯拍演奏视频'}</strong><small>{video ? stamp(video.duration) : '包含清晰的钢琴原声'}</small></span>
+            <span className="analysis-file-choose" aria-hidden="true">{video ? '更换视频' : '选择视频'}<ArrowRight size={15}/></span>
+            <input type="file" aria-label="演奏视频" accept="video/*" disabled={busy || running} onChange={event => upload('video', event.target.files[0])}/>
+          </label>
+          <label className="upload-tile analysis-score-file salon-frame">
+            <FrameCorners/>
+            <MusicNotes className="analysis-file-icon" size={32} weight="light" aria-hidden="true"/>
+            <span><strong>{score?.name || reference?.name || '五线谱或 MIDI'}</strong><small>{score ? score.measures.length + ' 小节' : reference ? reference.notes + ' 个音符' : 'PDF、PNG、JPG、MusicXML、MID'}</small></span>
+            <span className="analysis-file-choose" aria-hidden="true">{score || reference ? '更换乐谱' : '选择乐谱'}<ArrowRight size={15}/></span>
+            <input type="file" aria-label="曲目乐谱或 MIDI" accept=".pdf,.png,.jpg,.jpeg,.musicxml,.xml,.mxl,.mid,.midi" disabled={busy || running}
+              onChange={event => upload('reference', event.target.files[0])}/>
+          </label>
+        </div>
         {score && <details className="technique-evidence"><summary>分析小节范围</summary><div className="time-inputs">
           <label>起始小节<select value={first} onChange={event => setFirst(Number(event.target.value))}>
             {score.measures.map(item => <option key={item.position} value={item.position}>{item.label}</option>)}</select></label>
           <label>结束小节<select value={last} onChange={event => setLast(Number(event.target.value))}>
             {score.measures.map(item => <option key={item.position} value={item.position}>{item.label}</option>)}</select></label>
         </div></details>}
-        <p className="keyboard-instructions">视频与谱面请使用同一曲目和完整对应的演奏范围。系统会结合音轨、手指动作与琴键位置，先生成全曲评价，再支持逐段追问。</p>
-        <label className="workflow-check"><input type="checkbox" checked={mirrored} disabled={running}
-          onChange={event => {setKeyboard(null); setMirrored(event.target.checked);}}/>视频已水平镜像</label>
-        <button className="primary wide" disabled={busy || running || !video || !keyboard || (!score && !reference) || first > last} onClick={submit}>
-          {busy ? '正在处理上传资料…' : running ? '正在分析演奏…' : '开始 AI 弹奏分析'}</button>
+        <footer className="analysis-actions salon-frame">
+          <FrameCorners/>
+          <div className="analysis-preparation">
+            <h4>分析准备</h4>
+            <ul className="analysis-readiness" aria-label="分析准备状态">
+              {preparation.map(({label, ready, state}) => {
+                const Indicator = ready ? CheckCircle : Circle;
+                return <li key={label} data-ready={ready}>
+                  <span className="analysis-readiness-label">{label}</span>
+                  <span className="analysis-readiness-state"><Indicator size={15} aria-hidden="true"/>{state}</span>
+                </li>;
+              })}
+            </ul>
+          </div>
+          <div className="analysis-launch">
+            <button className="primary analysis-start" disabled={busy || running || !canAnalyze} aria-describedby={preparationHintId} onClick={submit}>
+              <Waveform size={22} weight="light" aria-hidden="true"/>{busy ? '正在处理上传资料…' : running ? '正在分析演奏…' : '开始 AI 弹奏分析'}</button>
+            <p id={preparationHintId} className="analysis-launch-hint" role="status">{preparationHint}</p>
+          </div>
+        </footer>
         <ErrorText error={error}/>
       </Panel>
-      {video ? <KeyboardCalibration key={video.id + ':' + mirrored} {...{video, mirrored, keyboard}} onKeyboard={setKeyboard}/>
-        : <Panel title="拍摄与上传"><div className="workflow-empty"><MusicNotes size={36}/>
-          <p>从键盘正上方固定拍摄，完整拍到 88 个琴键与双手，并保留清晰琴声。</p>
-          <p>上传视频和曲目资料后，自动定位琴键并准备分析。</p></div></Panel>}
+      {video ? <div className="analysis-calibration salon-frame">
+          <FrameCorners/>
+          <KeyboardCalibration key={video.id} video={video} keyboard={keyboard} onKeyboard={setKeyboard}/>
+        </div>
+        : <Panel title="拍摄与上传" className="analysis-guide salon-frame">
+          <FrameCorners/>
+          <div className="analysis-guide-photo salon-frame"><FrameCorners/><img src="/assets/performance-preview.jpg" alt="俯拍取景示例，画面同时包含琴键和双手" width={423} height={166}/></div>
+          <ul className="analysis-guide-list">
+            <li><VideoCamera size={21}/><div><strong>固定俯拍</strong><p>从键盘正上方固定拍摄，完整拍到 88 个琴键和双手。</p></div></li>
+            <li><Waveform size={21}/><div><strong>保留琴声</strong><p>系统结合音轨、手指动作与琴键位置生成全曲评价，再支持逐段追问。</p></div></li>
+          </ul>
+        </Panel>}
     </div>
     {job && <p className="evidence-banner" role="status">{jobStates[job.status]} · {job.stage}</p>}
     {result && job && <AnalysisResult key={job.id} {...{job, result, onCoach}}/>}
-    <div ref={historyPanel} tabIndex={-1}><Panel title="历史演奏" action={<button className="text-button" onClick={refresh}>刷新</button>}>
+    <div ref={historyPanel} tabIndex={-1}><Panel title="历史演奏" className="analysis-history" action={<button className="text-button" onClick={refresh}>刷新</button>}>
       {history.length ? <div className="workflow-list">{history.map(item => <button key={item.id} className="workflow-row" onClick={() => restore(item)}>
         <span><strong>{item.title || '历史演奏'}</strong><small>{modes[item.mode] || '演奏分析'} · {new Date(item.created_at).toLocaleDateString('zh-CN')}</small></span>
         <span className="status-pill">{jobStates[item.status]}</span></button>)}</div> : <p className="subtle">分析结果和全曲评价会保存在这里。</p>}

@@ -1,0 +1,84 @@
+.app-header .salon-music {
+  position: relative;
+  flex: none;
+}
+
+.app-header .salon-music-toggle {
+  gap: 5px;
+  min-width: 40px;
+  min-height: 38px;
+  padding: 4px 9px;
+  border: 3px double #a17c4e;
+  border-radius: 4px;
+  color: #f4dfb8;
+  background: linear-gradient(158deg, #59412c, #33291f);
+  font: 650 .9rem/1.2 var(--font-control, var(--font-body));
+}
+
+.app-header .salon-music-toggle[aria-pressed="true"] {
+  border-color: #ecc88b;
+  color: #392821;
+  background: linear-gradient(158deg, #fff0cb, #cfa870);
+  box-shadow: inset 0 0 0 1px #fff3cc99;
+}
+
+.app-header .salon-music-toggle:focus-visible {
+  outline: 2px solid #e3b979;
+  outline-offset: 3px;
+}
+
+.screen-auth .app-header .salon-music-toggle:focus-visible {
+  outline-color: #704923;
+}
+
+.app-header .salon-music-toggle:active {
+  box-shadow: inset 0 2px 5px #25170c60;
+}
+
+.salon-music-message {
+  position: absolute;
+  z-index: 4;
+  inset: calc(100% + 8px) 0 auto auto;
+  width: max-content;
+  max-width: min(200px, 65vw);
+  padding: 7px 10px;
+  border: 1px solid #b6935f;
+  border-radius: 4px;
+  color: #f6e7cc;
+  background: #30271f;
+  font-size: .82rem;
+  box-shadow: 0 5px 14px #110c0973;
+  pointer-events: none;
+}
+
+.salon-music-message:empty,
+.salon-music:not(:focus-within, :hover) .salon-music-message {
+  clip-path: inset(50%);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .app-header .salon-music-toggle:hover:not(:active) {
+    border-color: #f0c27b;
+    color: #fff1d3;
+    background: linear-gradient(158deg, #775638, #4b3525);
+  }
+
+  .app-header .salon-music-toggle[aria-pressed="true"]:hover:not(:active) {
+    color: #392821;
+    background: linear-gradient(158deg, #fff4d3, #dfb473);
+  }
+}
+
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .app-header .salon-music-toggle { transition: translate .18s ease-out, border-color .18s ease-out; }
+  .app-header .salon-music-toggle:hover:not(:active) { translate: 0 -2px; }
+}
+
+@media (max-width: 560px) {
+  .app-header .salon-music-toggle {
+    min-width: 38px;
+    padding-inline: 4px;
+  }
+
+  .app-header .salon-music-toggle span { display: none; }
+}

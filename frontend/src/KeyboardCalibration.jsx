@@ -3,7 +3,7 @@ import {ErrorText, Panel, stamp} from './workspace-ui';
 
 const angleError = '当前拍摄角度不适合识别琴键。请从正上方固定拍摄，完整拍到键盘两端，并尽量减少遮挡。';
 
-export function KeyboardCalibration({video, mirrored, keyboard, onKeyboard}) {
+export function KeyboardCalibration({video, mirrored = false, keyboard, onKeyboard}) {
   const [phase, setPhase] = useState('auto');
   const [retry, setRetry] = useState(0);
   const [progress, setProgress] = useState('');
@@ -114,10 +114,11 @@ export function KeyboardCalibration({video, mirrored, keyboard, onKeyboard}) {
         onLoad={() => setReady(true)} onError={() => {setReady(false); setError('读取画面失败，请换一个时间点。');}}/>
       <svg aria-hidden="true" viewBox={`0 0 ${video.width} ${video.height}`}>
         {keyboard && keyboard.keys.map(key => <polygon key={key.midi_pitch} points={key.outline.map(point => point.join(',')).join(' ')}
-          fill="#9ee9d02c" stroke="#a5f4db" strokeWidth={Math.max(1, video.width / 900)}/>)}
+          className="calibration-keys" strokeWidth={Math.max(1, video.width / 900)}/>)}
         {manual && corners.length > 0 && <polyline points={(corners.length === 4 ? [...corners, corners[0]] : corners).map(point => point.join(',')).join(' ')}
-          fill="none" stroke="#a5f4db" strokeWidth={video.width / 400}/>}
-        {manual && corners.map(([x, y], index) => <circle key={index} cx={x} cy={y} r={video.width / 200} fill="#b58aff"/>)}
+          className="calibration-outline" strokeWidth={video.width / 400}/>}
+        {manual && corners.map(([x, y], index) => <circle key={index} className="calibration-corner"
+          cx={x} cy={y} r={video.width / 200} strokeWidth={video.width / 1000}/>)}
       </svg>
     </div>}
     {manual && <div className="workflow-actions calibration-actions">

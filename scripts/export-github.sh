@@ -30,7 +30,7 @@ while IFS= read -r -d '' file; do
     frontend/.npmrc|frontend/.openai/hosting.json|frontend/index.html|frontend/README.md|\
     frontend/package.json|frontend/package-lock.json|frontend/vite.config.mjs|\
     frontend/src/*.jsx|frontend/src/*.css|frontend/src/pianocv/*.js|frontend/scripts/*.mjs|frontend/tests/*.mjs|frontend/worker/*.js|\
-    frontend/public/assets/piano-hero.png|frontend/public/assets/reference.jpg|frontend/public/assets/performance-preview.jpg|\
+    frontend/public/assets/*|\
     tests/test_*.py|training_sites/*.py|training_sites/requirements.txt|training_sites/README.md|\
     training_sites/web/*.html|training_sites/web/*.js|training_sites/web/*.css)
       if [[ ! -f "$source_root/$file" || -L "$source_root/$file" ]]; then

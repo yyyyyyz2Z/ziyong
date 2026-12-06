@@ -1,6 +1,6 @@
 import React, {useEffect, useMemo, useRef, useState} from 'react';
-import {ArrowRight, ChatCircleText, Clock, MusicNotes, PaperPlaneTilt, Play, CalendarDots} from '@phosphor-icons/react';
-import {api, post, modes, stamp, Panel, Stats, ErrorText} from './workspace-ui';
+import {ArrowRight, ChatCircleText, Clock, MusicNotes, NotePencil, PaperPlaneTilt, PenNib, Play, CalendarDots} from '@phosphor-icons/react';
+import {api, post, modes, stamp, Panel, Stats, ErrorText, FrameCorners} from './workspace-ui';
 import {TechniqueEvidence} from './TechniqueEvidence';
 import {ScoreEvidence} from './ScoreEvidence';
 import {PerformanceOverview} from './PerformanceOverview';
@@ -124,34 +124,26 @@ export function SegmentCoach({initial, openAnalysis, onPractice}) {
   }
 
   return <div className="workflow-stack coach-workspace">
-    {context && <>
-      <PerformanceOverview key={jobId} jobId={jobId} initial={context.result.overview} onReady={setOverviewReady}/>
-      <div className="coach-plan-prompt">
-        <CalendarDots size={28}/>
-        <div><strong>让 AI 为你安排练习</strong>
-          <p>根据全曲评价生成练习建议，编辑并确认后安排到日历。</p></div>
-        <button className="primary" disabled={!configured || !overviewReady || busy} onClick={generatePlan}>
-          {busy ? '正在处理…' : '生成练习建议'}
-        </button>
-        {!overviewReady && <small>全曲评价完成后即可生成练习计划。</small>}
-      </div>
-    </>}
     <div className="coach-grid">
-      <Panel title="选择演奏与片段" action={context && <span className="status-pill">{modes[context.job.mode || 'fingering']}</span>}>
+      <Panel title="选择演奏与片段" className="coach-source salon-frame" action={context && <span className="status-pill">{modes[context.job.mode || 'fingering']}</span>}>
+        <FrameCorners/>
         <label>选择分析任务<select value={jobId} disabled={busy} onChange={e => selectJob(e.target.value)}>
           <option value="">通用钢琴问题</option>
           {jobs.map(job => <option key={job.id} value={job.id}>{job.title || '历史演奏'} · {job.id.slice(0,8)}</option>)}
         </select></label>
         {context ? <>
-          <video key={jobId} ref={player} className="workflow-video" controls preload="metadata" src={context.result.replay}
-            onTimeUpdate={e => {
-              if (stopAt.current !== null && e.currentTarget.currentTime >= stopAt.current) {
-                e.currentTarget.pause(); stopAt.current = null;
-              }
-            }}/>
+          <div className="coach-monitor salon-frame">
+            <FrameCorners/>
+            <video key={jobId} ref={player} className="workflow-video" controls preload="metadata" src={context.result.replay}
+              onTimeUpdate={e => {
+                if (stopAt.current !== null && e.currentTarget.currentTime >= stopAt.current) {
+                  e.currentTarget.pause(); stopAt.current = null;
+                }
+              }}/>
+          </div>
           <div className="review-filters">
-            <button className={selection === 'time' ? 'selected' : ''} onClick={() => setSelection('time')}><Clock/>按时间</button>
-            <button disabled={!notes.length} className={selection === 'notes' ? 'selected' : ''} onClick={() => setSelection('notes')}><MusicNotes/>按音符</button>
+            <button aria-pressed={selection === 'time'} className={selection === 'time' ? 'selected' : ''} onClick={() => setSelection('time')}><Clock/>按时间</button>
+            <button aria-pressed={selection === 'notes'} disabled={!notes.length} className={selection === 'notes' ? 'selected' : ''} onClick={() => setSelection('notes')}><MusicNotes/>按音符</button>
           </div>
           {selection === 'time' ? <>
             <div className="time-inputs">
@@ -179,16 +171,20 @@ export function SegmentCoach({initial, openAnalysis, onPractice}) {
               <p>{valid ? '关联 ' + segmentNotes.length + ' 个指法分析音符' : '结束时间须大于开始时间'}</p></div>
             <button className="text-button" disabled={!valid} onClick={() => play(start,end)}><Play/>播放片段</button>
           </div>
-        </> : <div className="workflow-empty">
-          <MusicNotes size={39}/><p>{jobId ? '正在读取演奏结果…' : '可先提通用问题，也可选一条分析记录回看片段。'}</p>
+          {valid && <Stats items={[[ '片段音符',segmentNotes.length],['片段时长',stamp(end - start)]]}/>}
+        </> : <div className="coach-source-note">
+          {!jobId && <figure className="coach-study salon-frame">
+            <FrameCorners/>
+            <img src="/assets/salon/coach-study.webp" alt=""/>
+          </figure>}
+          <p role={jobId ? 'status' : undefined}>{jobId ? '正在读取演奏结果…' : '可先提通用问题，也可选一条分析记录回看片段。'}</p>
           <button className="text-button" onClick={openAnalysis}>前往演奏分析 <ArrowRight/></button>
         </div>}
       </Panel>
-      <Panel title="片段分析" action={<span className={'status-pill ' + (configured ? '' : 'planned')}>{configured ? 'AI 已连接' : '可保存草稿'}</span>}>
-        {valid && <Stats items={[[ '片段音符',segmentNotes.length],['片段时长',stamp(end - start)]]}/>}
-        <div className="question-chips">{suggestions.map(value => <button type="button" key={value} onClick={() => setQuestion(value)}>{value}</button>)}</div>
-        <div className="segment-messages" aria-live="polite">
-          {!messages.length && <div className="conversation-empty"><ChatCircleText size={34}/><p>你想问哪一段演奏？</p></div>}
+      <Panel title="与教练对话" className="coach-conversation salon-frame" action={<span className={'status-pill ' + (configured ? '' : 'planned')}>{configured ? 'AI 已连接' : '可保存草稿'}</span>}>
+        <FrameCorners/>
+        <div className="segment-messages" role="log" aria-label="问答记录" tabIndex={messages.length ? 0 : undefined}>
+          {!messages.length && <div className="conversation-empty"><ChatCircleText size={37} aria-hidden="true"/><p>{context ? '你想问哪一段演奏？' : '你想问什么钢琴问题？'}</p></div>}
           {messages.map(message => <article className="question-draft" key={message.id}>
             <span>{message.status === 'answered' ? '我的问题' : '我的草稿'}</span>
             <p className="coach-text">{message.question}</p>
@@ -204,6 +200,7 @@ export function SegmentCoach({initial, openAnalysis, onPractice}) {
               duration={duration} references={message.evidence.score_references}
               onPlay={time => play(Math.max(message.evidence.start, time - .15), Math.min(message.evidence.end, time + .45))}/>}
             {message.answer && <div className="coach-answer">
+              <strong className="coach-answer-author">AI 教练</strong>
               <p className="coach-text">{message.answer}</p>
               <details><summary>提供给模型的练习资料</summary>
                 {message.references.map(ref => <a key={ref.id} href={ref.url} target="_blank" rel="noreferrer">{ref.title}</a>)}
@@ -220,11 +217,18 @@ export function SegmentCoach({initial, openAnalysis, onPractice}) {
             }}>继续编辑</button>}
           </article>)}
         </div>
-        <form onSubmit={e => submit(e,configured)}>
-          <label>你的问题<textarea maxLength={2000} value={question} onChange={e => setQuestion(e.target.value)} placeholder="例如，这几个音的换指可以怎么练？"/></label>
+        <form className="coach-composer" onSubmit={e => submit(e,configured)}>
+          <div className="question-chips">{suggestions.map(value => <button type="button" key={value} onClick={() => setQuestion(value)}>{value}</button>)}</div>
+          <label className="coach-question-field">
+            <span className="coach-question-caption"><PenNib size={17} weight="light" aria-hidden="true"/>你的问题</span>
+            <span className="coach-manuscript salon-frame">
+              <FrameCorners/>
+              <textarea maxLength={2000} value={question} onChange={e => setQuestion(e.target.value)} placeholder="例如，这几个音的换指可以怎么练？"/>
+            </span>
+          </label>
           <div className="composer-footer">
-            {configured && <button className="text-button" type="button" disabled={!canAsk} onClick={e => submit(e,false)}>保存草稿</button>}
-            <button className="primary" disabled={!canAsk}><PaperPlaneTilt/>{busy ? '处理中…' : configured ? '发送问题' : '保存问题草稿'}</button>
+            {configured && <button className="text-button coach-save-draft" type="button" disabled={!canAsk} onClick={e => submit(e,false)}><NotePencil size={16} weight="light" aria-hidden="true"/>保存草稿</button>}
+            <button className="primary coach-submit" disabled={!canAsk}><PaperPlaneTilt size={17} weight="light" aria-hidden="true"/>{busy ? '处理中…' : configured ? '发送问题' : '保存问题草稿'}</button>
           </div>
           {configured && <p className="subtle">发送时，模型服务会收到问题、片段音符、可用的换指指标和练习资料。</p>}
           {techniqueAttempts.length > 0 && <p className="subtle" role="status">所选片段含 {techniqueAttempts.length} 遍可引用的换指数据。</p>}
@@ -233,5 +237,17 @@ export function SegmentCoach({initial, openAnalysis, onPractice}) {
     </div>
     <ErrorText error={error}/>
     {notice && <p role="status" className="evidence-banner">{notice}<button className="text-button" onClick={() => setNotice('')}>关闭</button></p>}
+    {context && <div className="coach-followup-grid">
+      <PerformanceOverview key={jobId} jobId={jobId} initial={context.result.overview} onReady={setOverviewReady}/>
+      <section className="coach-plan-prompt" aria-labelledby="coach-plan-title">
+        <CalendarDots size={28} aria-hidden="true"/>
+        <div><h3 id="coach-plan-title">让 AI 为你安排练习</h3>
+          <p>根据全曲评价生成练习建议，编辑并确认后安排到日历。</p></div>
+        <button className="primary" disabled={!configured || !overviewReady || busy} onClick={generatePlan}>
+          {busy ? '正在处理…' : '生成练习建议'}
+        </button>
+        {!overviewReady && <small>全曲评价完成后即可生成练习计划。</small>}
+      </section>
+    </div>}
   </div>;
 }
